@@ -1,0 +1,179 @@
+package veto
+
+import (
+	"errors"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Rule checks a value. It returns nil, a violation from [Fail], an [Error]
+// from nested validation, or another error that stops validation unchanged.
+type Rule[T any] func(T) error
+
+// Violation is one invalid field.
+type Violation struct {
+	// Field is the client-facing path, such as "items[2].sku", or empty
+	// when the whole value is invalid.
+	Field string
+	// Reason is a stable UPPER_SNAKE_CASE code, such as "REQUIRED".
+	Reason string
+	// Message describes the problem. Built-in rules never include the value.
+	Message string
+}
+
+// Error lists violations. [All] and [Each] retain at most 100 violations.
+type Error struct {
+	Violations []Violation
+	// Omitted counts violations beyond the first 100.
+	Omitted int
+}
+
+// Error joins violations with "; ", using "field message" for named fields.
+func (e *Error) Error() string {
+	var message strings.Builder
+	for i, violation := range e.Violations {
+		if i > 0 {
+			message.WriteString("; ")
+		}
+		if violation.Field != "" {
+			message.WriteString(violation.Field)
+			message.WriteByte(' ')
+		}
+		message.WriteString(violation.Message)
+	}
+	if e.Omitted > 0 {
+		if len(e.Violations) > 0 {
+			message.WriteString("; ")
+		}
+		message.WriteString("and ")
+		message.WriteString(strconv.Itoa(e.Omitted))
+		message.WriteString(" more")
+	}
+	return message.String()
+}
+
+var reasonPattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,61}[A-Z0-9]$`)
+
+// Fail creates an unnamed violation for use in a rule. [Field] and [Each]
+// add the path. Fail panics for an empty message or an invalid reason code.
+func Fail(reason, message string) error {
+	if !reasonPattern.MatchString(reason) || message == "" {
+		panic("veto: Fail requires a 2–63 character UPPER_SNAKE_CASE reason and a nonempty message")
+	}
+	return violation(reason, message)
+}
+
+func violation(reason, message string) *Error {
+	return &Error{Violations: []Violation{{Reason: reason, Message: message}}}
+}
+
+// Field runs rules in order, stopping at the first error. It prefixes each
+// violation with name, joining a nested "city" to "address" as "address.city".
+func Field[T any](name string, v T, rules ...Rule[T]) error {
+	err := firstError(v, rules)
+	if err == nil {
+		return nil
+	}
+	if e, ok := asViolation(err); ok {
+		out := &Error{Violations: slices.Clone(e.Violations), Omitted: e.Omitted}
+		for i := range out.Violations {
+			out.Violations[i].Field = joinPath(name, out.Violations[i].Field)
+		}
+		return out
+	}
+	return err
+}
+
+// Check runs rules for a whole value without adding a path.
+func Check[T any](v T, rules ...Rule[T]) error { return Field("", v, rules...) }
+
+func firstError[T any](v T, rules []Rule[T]) error {
+	for _, rule := range rules {
+		if err := rule(v); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Each validates every element, reporting violations under name[i].
+func Each[S ~[]E, E any](name string, s S, rules ...Rule[E]) error {
+	var out Error
+	for i, v := range s {
+		err := firstError(v, rules)
+		if err == nil {
+			continue
+		}
+		e, ok := asViolation(err)
+		if !ok {
+			return err
+		}
+		prefix := ""
+		if len(out.Violations) < maxViolations && len(e.Violations) > 0 {
+			prefix = indexPath(name, i)
+		}
+		out.add(prefix, e)
+	}
+	return out.result()
+}
+
+// All collects violations in argument order and skips nil errors. It
+// prioritizes other errors, returning the first one unchanged.
+func All(errs ...error) error {
+	var out Error
+	for _, err := range errs {
+		if err == nil {
+			continue
+		}
+		e, ok := asViolation(err)
+		if !ok {
+			return err
+		}
+		out.add("", e)
+	}
+	return out.result()
+}
+
+const maxViolations = 100
+
+func asViolation(err error) (*Error, bool) {
+	e, ok := errors.AsType[*Error](err)
+	return e, ok && e != nil
+}
+
+func (e *Error) add(prefix string, other *Error) {
+	count := min(maxViolations-len(e.Violations), len(other.Violations))
+	e.Omitted += len(other.Violations) - count + other.Omitted
+	for _, v := range other.Violations[:count] {
+		v.Field = joinPath(prefix, v.Field)
+		e.Violations = append(e.Violations, v)
+	}
+}
+
+func (e Error) result() error {
+	if len(e.Violations) == 0 && e.Omitted == 0 {
+		return nil
+	}
+	return &e
+}
+
+// When returns err if cond is true. Go evaluates both arguments before the call.
+func When(cond bool, err error) error {
+	if cond {
+		return err
+	}
+	return nil
+}
+
+// Optional validates the pointed-to value and accepts a nil pointer.
+func Optional[T any](rules ...Rule[T]) Rule[*T] {
+	rules = slices.Clone(rules)
+	return func(p *T) error {
+		if p == nil {
+			return nil
+		}
+		return Check(*p, rules...)
+	}
+}

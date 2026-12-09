@@ -1,0 +1,143 @@
+package veto
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func expectError(t *testing.T, err error, omitted int, want ...Violation) *Error {
+	t.Helper()
+	e, ok := errors.AsType[*Error](err)
+	if !ok || e.Omitted != omitted || !slices.Equal(e.Violations, want) {
+		t.Fatalf("error = %#v, want %v (omitted %d)", err, want, omitted)
+	}
+	return e
+}
+
+func expectPanic(t *testing.T, fn func()) {
+	t.Helper()
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected panic")
+		}
+	}()
+	fn()
+}
+
+func TestFail(t *testing.T) {
+	for _, reason := range []string{"AB", "A1", "REQUIRED", "A" + strings.Repeat("_", 61) + "9"} {
+		e := expectError(t, Fail(reason, "%s remains literal"), 0, Violation{"", reason, "%s remains literal"})
+		if e.Error() != "%s remains literal" {
+			t.Fatal(e)
+		}
+	}
+	for _, reason := range []string{"", "A", "A_", "aA", "1A", "A-B", "A B", "AB\n", "ÉA", strings.Repeat("A", 64)} {
+		expectPanic(t, func() { _ = Fail(reason, "message") })
+	}
+	expectPanic(t, func() { _ = Fail("VALID", "") })
+}
+
+func TestFieldAndNestedPaths(t *testing.T) {
+	city := &Error{Violations: []Violation{{"city", "REQUIRED", "is required"}}}
+	rule := func(int) error { return fmt.Errorf("wrapped: %w", city) }
+	a := expectError(t, Field("address", 0, rule), 0, Violation{"address.city", "REQUIRED", "is required"})
+	b := expectError(t, Field("billing", 0, rule), 0, Violation{"billing.city", "REQUIRED", "is required"})
+	if city.Violations[0].Field != "city" || a == b {
+		t.Fatal("prefixing mutated or reused a violation")
+	}
+	expectError(t, Field("", 0, rule), 0, city.Violations...)
+	expectError(t, Check(0, rule), 0, city.Violations...)
+	index := func(int) error {
+		return &Error{Violations: []Violation{{"[3]", "DUPLICATE", "duplicates the item at index 0"}}}
+	}
+	expectError(t, Field("roles", 0, index), 0, Violation{"roles[3]", "DUPLICATE", "duplicates the item at index 0"})
+	err := Field("a", 0, func(int) error {
+		return Each("b", []int{1, 2, 3}, func(n int) error {
+			if n == 3 {
+				return Field("c", n, func(int) error { return Fail("INVALID", "failed") })
+			}
+			return nil
+		})
+	})
+	expectError(t, err, 0, Violation{"a.b[2].c", "INVALID", "failed"})
+	expectError(t, Each("", []int{0}, func(int) error { return Fail("INVALID", "failed") }), 0, Violation{"[0]", "INVALID", "failed"})
+}
+
+func TestStopsAndPassesThrough(t *testing.T) {
+	failure := errors.New("service unavailable")
+	fail := func(int) error { return Fail("INVALID", "invalid") }
+	unexpected := func(int) error { t.Fatal("ran after failure"); return nil }
+	if e := Field("value", 0, fail, unexpected); e.Error() != "value invalid" {
+		t.Fatal(e)
+	}
+	ordinary := func(int) error { return failure }
+	for _, err := range []error{Field("x", 0, ordinary, unexpected), Each("items", []int{1, 2}, ordinary, unexpected), All(Fail("INVALID", "invalid"), failure)} {
+		if err != failure || !errors.Is(err, failure) {
+			t.Fatalf("did not preserve error: %v", err)
+		}
+	}
+	n := 0
+	err := Each("items", []int{1, 2, 3}, func(v int) error {
+		n++
+		if v == 2 {
+			return failure
+		}
+		return fail(v)
+	})
+	if err != failure || n != 2 {
+		t.Fatal(err, n)
+	}
+	if Field("x", 1) != nil || Each("x", []int(nil), unexpected) != nil || Each("x", []int{1, 2}) != nil || All(nil, nil) != nil {
+		t.Fatal("a legal value was rejected")
+	}
+}
+
+func TestAllLimitAndFormatting(t *testing.T) {
+	one := &Error{Violations: []Violation{{"name", "REQUIRED", "is required"}}}
+	two := Fail("EMAIL", "must be an email address")
+	err := All(nil, fmt.Errorf("wrapped: %w", one), nil, two)
+	expectError(t, err, 0, one.Violations[0], Violation{"", "EMAIL", "must be an email address"})
+	if err.Error() != "name is required; must be an email address" {
+		t.Fatal(err)
+	}
+	many := make([]error, 103)
+	for i := range many {
+		many[i] = one
+	}
+	bounded := All(many...)
+	combined := All(bounded, two)
+	e, ok := errors.AsType[*Error](combined)
+	if !ok || len(e.Violations) != 100 || e.Omitted != 4 || !strings.HasSuffix(e.Error(), "; and 4 more") {
+		t.Fatal(combined)
+	}
+	inner := Field("parent", 0, func(int) error { return combined })
+	if len(inner.(*Error).Violations) != 100 || inner.(*Error).Omitted != 4 || e.Violations[0].Field != "name" {
+		t.Fatal(inner)
+	}
+	if out := (&Error{Omitted: 1}).Error(); out != "and 1 more" {
+		t.Fatal(out)
+	}
+	repeated := Each("items", make([]int, 102), func(int) error { return two }).(*Error)
+	if len(repeated.Violations) != 100 || repeated.Omitted != 2 || repeated.Violations[99].Field != "items[99]" {
+		t.Fatal(repeated)
+	}
+}
+
+func TestOptionalAndWhen(t *testing.T) {
+	rules := []Rule[int]{func(int) error { return Fail("INVALID", "invalid") }}
+	optional := Optional(rules...)
+	rules[0] = func(int) error { return nil }
+	if optional(nil) != nil {
+		t.Fatal("nil pointer must be accepted")
+	}
+	n := 0
+	expectError(t, optional(&n), 0, Violation{"", "INVALID", "invalid"})
+	expectError(t, Field("value", &n, optional), 0, Violation{"value", "INVALID", "invalid"})
+	err := errors.New("failed")
+	if When(false, err) != nil || When(true, err) != err {
+		t.Fatal("wrong conditional result")
+	}
+}
