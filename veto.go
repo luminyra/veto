@@ -156,7 +156,7 @@ func (e Error) result() error {
 	if len(e.Violations) == 0 && e.Omitted == 0 {
 		return nil
 	}
-	return &e
+	return &Error{Violations: e.Violations, Omitted: e.Omitted}
 }
 
 // When returns err if cond is true. Go evaluates both arguments before the call.
