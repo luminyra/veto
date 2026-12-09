@@ -1,6 +1,165 @@
+<img align="right" src="https://images.luminyra.dev/luminyra/github/veto/logo.webp" alt="A brass go/no-go gauge with a teal grip and a coral no-go end." width="96" height="96">
+
 # veto
 
-veto validates Go values with plain functions and collects field violations.
+veto validates requests and configuration with ordinary Go functions. Use
+`Field` to name a value, `Each` to check slices, and `All` to report their
+violations together. Rules use the standard library and can be shared across
+goroutines.
+
+<p align="center"><img src="https://images.luminyra.dev/luminyra/github/veto/cover.webp" alt="A brass go/no-go gauge on a walnut stand beside form cards, one flagged with a coral tab." width="640"></p>
+
+```sh
+go get github.com/luminyra/veto
+```
+
+## Validate a gRPC request
+
+Add a `Validate() error` method in the package containing the generated
+request. The generated getters also work on nil messages. The service
+runs the usual authentication and other interceptors before validation.
+
+```go
+// iam/api/v1/validate.go
+package iamv1
+
+import (
+	"regexp"
+
+	"github.com/luminyra/veto"
+)
+
+var (
+	userName   = veto.MaxRunes(64)
+	roleNames  = veto.OneOf("admin", "member", "viewer")
+	zipPattern = regexp.MustCompile(`^[0-9]{5}$`)
+)
+
+func (r *CreateUserRequest) Validate() error {
+	return veto.All(
+		veto.Field("name", r.GetName(), veto.Required, userName, veto.Printable),
+		veto.Field("email", r.GetEmail(), veto.Required, veto.Email),
+		veto.Field("roles", r.GetRoles(), veto.NotEmpty, veto.Unique, veto.MaxItems[string](10)),
+		veto.Each("roles", r.GetRoles(), roleNames),
+		veto.Field("page_size", r.GetPageSize(), veto.Between[int32](0, 100)),
+		veto.Field("address", r.GetAddress(), (*Address).Validate), // nested: address.city
+		veto.When(r.GetMethod() == Method_PASSWORD,
+			veto.Field("password", r.GetPassword(), veto.Required, veto.MinRunes(12))),
+	)
+}
+
+func (a *Address) Validate() error {
+	return veto.All(
+		veto.Field("city", a.GetCity(), veto.Required),
+		veto.Field("zip", a.GetZip(), veto.Match(zipPattern)),
+	)
+}
+```
+
+<p align="center"><a href="https://images.luminyra.dev/luminyra/github/veto/demo.webp"><img src="https://images.luminyra.dev/luminyra/github/veto/demo.webp" alt="A request with an empty name and the email ada@ fails the Required and Email rules and returns 400 Bad Request listing name REQUIRED and email EMAIL." width="760"></a></p>
+
+With valid roles and address and invalid name and email, the native gRPC
+client receives `InvalidArgument` with one `google.rpc.BadRequest`. Its
+violations use the proto field names and the stable reasons `REQUIRED` and
+`EMAIL`. The REST gateway returns HTTP 400 with the same violations in
+`application/problem+json`. A business reason attached with `trans.Reason`
+adds an `ErrorInfo` after the `BadRequest`.
+
+## Validate an HTTP request
+
+`trans.ReadJSON` calls the decoded value's `Validate` method. Return the
+error to a `trans.Handler` or pass it to `trans.WriteError` for the same
+400 response. A custom `Problem` takes precedence over automatic
+conversion. Other validation errors go through the ordinary public error
+filter.
+
+```go
+type signUp struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (s *signUp) Validate() error {
+	return veto.All(
+		veto.Field("email", s.Email, veto.Required, veto.Email),
+		veto.Field("password", s.Password, veto.Required, veto.MinRunes(12)),
+	)
+}
+
+func handle(w http.ResponseWriter, r *http.Request) error {
+	var req signUp
+	if err := trans.ReadJSON(r, &req); err != nil { // also runs req.Validate()
+		return err // trans.WriteError: 400 with the same body as 4.1
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+```
+
+## Validate configuration
+
+`conf.Load` calls each configuration value's `Validate` method after
+loading the fields. Use Go field names to match conf's other errors. The
+returned joined error retains the original validation error, which
+`errors.AsType[*veto.Error]` can find.
+
+```go
+type Config struct {
+	Issuer string `env:"ISSUER" required:"true"`
+	TTL    time.Duration
+}
+
+func (c Config) Validate() error {
+	return veto.Field("TTL", c.TTL, veto.Between(time.Minute, 24*time.Hour))
+}
+
+cfg, err := conf.Load[Config](conf.Env("IAM_"))
+```
+
+## Rules
+
+| Rule | Rejects | Reason |
+| --- | --- | --- |
+| `Required` | A comparable zero value | `REQUIRED` |
+| `NotEmpty` | An empty or nil slice | `REQUIRED` |
+| `OneOf` | A value outside the allowed list | `ONE_OF` |
+| `Min` | A value below the lower limit | `TOO_SMALL` |
+| `Max` | A value above the upper limit | `TOO_LARGE` |
+| `Between` | A value outside the inclusive range | `OUT_OF_RANGE` |
+| `MinRunes` | A string with too few Unicode code points | `TOO_SHORT` |
+| `MaxRunes` | A string with too many Unicode code points | `TOO_LONG` |
+| `Match` | A string that fails a regular expression | `INVALID_FORMAT` |
+| `Email` | An address outside the supported HTML syntax, or without a dotted domain | `EMAIL` |
+| `URL` | Anything outside absolute HTTP(S) URLs without credentials | `URL` |
+| `UUID` | A value outside the 36-character hexadecimal form with hyphens | `UUID` |
+| `Printable` | Invalid UTF-8 or a Unicode control character | `PRINTABLE` |
+| `Unique` | Duplicate slice items, reported at the first repeated index per value | `DUPLICATE` |
+| `MaxItems` | Too many items in an unnamed slice | `TOO_MANY` |
+
+A custom rule is any `func(T) error`. Return `Fail` with a stable reason
+matching `^[A-Z][A-Z0-9_]{0,61}[A-Z0-9]$` and a developer-facing message
+that omits the input value. Use a closure over the request for a
+cross-field rule. Use `Optional` to accept nil pointers.
+
+`Field` stops at the first failed rule for that value. `All` preserves
+order and collects up to 100 violations, counting the rest in `Omitted`.
+It returns an ordinary error unchanged if it encounters one. `When` takes
+an already evaluated error, so use nil-safe getters in its arguments.
+
+Bare generic functions such as `Required`, `Unique`, and `NotEmpty`
+infer types from the value. Constructors infer from their own arguments.
+Use `Between[int32](0, 100)` for a proto `int32`, since untyped literals
+default to `int`. Pass typed proto enum constants to `OneOf` and write
+`MaxItems[int64](100)` for a repeated `int64` field.
+
+## Scope
+
+veto checks input without mutating it. The application owns rules,
+translations, and any normalization. Validation uses typed functions
+without struct tags, reflection, or generated rules from proto
+annotations. Map and time.Time comparisons, fp.Option adapters, dove
+auto-validation, and splitting a conf error into multiple field errors
+are outside this release.
 
 ## Benchmarks
 
