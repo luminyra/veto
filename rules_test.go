@@ -165,6 +165,13 @@ func TestInvalidConstructors(t *testing.T) {
 	}
 }
 
+func TestRequiredAcceptsBlankString(t *testing.T) {
+	// Documented: Required rejects only the zero value.
+	if Required("   ") != nil {
+		t.Fatal("Required rejected a blank string")
+	}
+}
+
 func TestRequiredStopsEmail(t *testing.T) {
 	expectError(t, Field("email", "", Required, Email), 0, Violation{"email", "REQUIRED", "is required"})
 }

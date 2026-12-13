@@ -120,7 +120,7 @@ cfg, err := conf.Load[Config](conf.Env("IAM_"))
 
 | Rule | Rejects | Reason |
 | --- | --- | --- |
-| `Required` | A comparable zero value | `REQUIRED` |
+| `Required` | A comparable zero value; a string of spaces passes | `REQUIRED` |
 | `NotEmpty` | An empty or nil slice | `REQUIRED` |
 | `OneOf` | A value outside the allowed list | `ONE_OF` |
 | `Min` | A value below the lower limit | `TOO_SMALL` |
@@ -144,7 +144,9 @@ that omits the input value. For a rule that is a yes-or-no check, prefer
 `NewRule(reason, message, ok)`: it checks the reason when the rule is
 created, while `Fail` can only check it once an invalid value arrives.
 
-`Items` turns element rules into a slice rule, so
+`Required` rejects only the zero value, so `"   "` passes. Trim strings
+before validating them, or add `MinRunes` or `Match`, when blank input must
+be rejected. `Items` turns element rules into a slice rule, so
 `veto.Field("roles", r.Roles, veto.NotEmpty, veto.Items(roleName))` names
 the field once; `Each` remains for checking a slice on its own. Use a closure over the request for a
 cross-field rule. Use `Optional` to accept nil pointers.

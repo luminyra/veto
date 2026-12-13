@@ -11,6 +11,7 @@
 
 ### Changed
 
+- The documentation of `Required` states more prominently that a string of spaces passes.
 - Messages from `Min`, `Max`, `Between` and `OneOf` write durations as they are usually typed, such as `24h` and `1h30m` instead of `24h0m0s` and `1h30m0s`.
 
 ### Fixed
