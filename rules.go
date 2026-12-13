@@ -148,6 +148,18 @@ func (e *Error) addDuplicate(first, repeated int) {
 	})
 }
 
+// MinItems accepts a slice of at least n elements. It panics for a negative
+// n. Like MaxItems, it needs the element type, as in MinItems[string](2).
+func MinItems[E any](n int) Rule[[]E] {
+	message := countMessage("must have at least ", n, "item")
+	return func(s []E) error {
+		if len(s) < n {
+			return violation("TOO_FEW", message)
+		}
+		return nil
+	}
+}
+
 // MaxItems accepts a slice of at most n elements. It panics for a negative n.
 func MaxItems[E any](n int) Rule[[]E] {
 	message := countMessage("must have at most ", n, "item")

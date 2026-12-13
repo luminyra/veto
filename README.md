@@ -134,13 +134,19 @@ cfg, err := conf.Load[Config](conf.Env("IAM_"))
 | `UUID` | A value outside the 36-character hexadecimal form with hyphens | `UUID` |
 | `Printable` | Invalid UTF-8 or a Unicode control character | `PRINTABLE` |
 | `Unique` | Duplicate slice items, reported at the first repeated index per value | `DUPLICATE` |
+| `MinItems` | Too few items in an unnamed slice | `TOO_FEW` |
 | `MaxItems` | Too many items in an unnamed slice | `TOO_MANY` |
+| `Items` | Any element that fails the given rules, reported at its index | from the rules |
 
 A custom rule is any `func(T) error`. Return `Fail` with a stable reason
 matching `^[A-Z][A-Z0-9_]{0,61}[A-Z0-9]$` and a developer-facing message
 that omits the input value. For a rule that is a yes-or-no check, prefer
 `NewRule(reason, message, ok)`: it checks the reason when the rule is
-created, while `Fail` can only check it once an invalid value arrives. Use a closure over the request for a
+created, while `Fail` can only check it once an invalid value arrives.
+
+`Items` turns element rules into a slice rule, so
+`veto.Field("roles", r.Roles, veto.NotEmpty, veto.Items(roleName))` names
+the field once; `Each` remains for checking a slice on its own. Use a closure over the request for a
 cross-field rule. Use `Optional` to accept nil pointers.
 
 `Field` stops at the first failed rule for that value. `All` preserves
@@ -152,7 +158,9 @@ Bare generic functions such as `Required`, `Unique`, and `NotEmpty`
 infer types from the value. Constructors infer from their own arguments.
 Use `Between[int32](0, 100)` for a proto `int32`, since untyped literals
 default to `int`. Pass typed proto enum constants to `OneOf` and write
-`MaxItems[int64](100)` for a repeated `int64` field.
+`MaxItems[int64](100)` for a repeated `int64` field. `MinItems` and
+`MaxItems` always need the element type, since they have no argument to
+infer it from.
 
 ## Scope
 

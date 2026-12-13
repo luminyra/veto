@@ -6,6 +6,8 @@
 
 - `Error.Unwrap` returns each violation as an error with a `Field` method, so a caller can report violations one by one without importing veto.
 - `NewRule(reason, message, ok)` builds a rule from a predicate and checks the reason and message when the rule is created, so a malformed reason panics at definition instead of on the first invalid input. `Fail` is unchanged.
+- `Items(rules...)` is a slice rule that validates every element like `Each`, so element checks compose with other rules in `Field`, `Check` and `Optional`.
+- `MinItems[E](n)` rejects a slice with fewer than n elements with the reason `TOO_FEW`.
 
 ### Changed
 

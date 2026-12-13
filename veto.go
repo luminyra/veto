@@ -177,6 +177,19 @@ func Each[S ~[]E, E any](name string, s S, rules ...Rule[E]) error {
 	return out.result()
 }
 
+// Items returns a rule that validates every element of a slice, like
+// [Each], so it composes with other rules in [Field], [Check] and
+// [Optional]. Violations are reported under the element's index, which
+// Field prefixes with its name, as in "roles[2]":
+//
+//	veto.Field("roles", r.Roles, veto.NotEmpty, veto.Items(roleName))
+func Items[E any](rules ...Rule[E]) Rule[[]E] {
+	rules = slices.Clone(rules)
+	return func(s []E) error {
+		return Each("", s, rules...)
+	}
+}
+
 // All collects violations in argument order and skips nil errors. It
 // prioritizes other errors, returning the first one unchanged.
 func All(errs ...error) error {

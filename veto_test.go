@@ -55,6 +55,28 @@ func TestNewRule(t *testing.T) {
 	expectPanic(t, func() { _ = NewRule[string]("VALID", "message", nil) })
 }
 
+func TestItems(t *testing.T) {
+	role := NewRule("ROLE", "must be a role", func(s string) bool { return s == "admin" || s == "viewer" })
+	if Field("roles", []string{"admin", "viewer"}, NotEmpty, Items(Required, role)) != nil {
+		t.Fatal("Items rejected valid elements")
+	}
+	expectError(t, Field("roles", []string{"admin", "", "owner"}, NotEmpty, Items(Required, role)), 0,
+		Violation{"roles[1]", "REQUIRED", "is required"},
+		Violation{"roles[2]", "ROLE", "must be a role"})
+	// It stops at the first failing rule of the field, as Field does.
+	expectError(t, Field("roles", []string(nil), NotEmpty, Items(role)), 0, Violation{"roles", "REQUIRED", "is required"})
+	expectError(t, Check([]string{"x"}, Items(role)), 0, Violation{"[0]", "ROLE", "must be a role"})
+	optional := Optional(Items(role))
+	if optional(nil) != nil {
+		t.Fatal("Optional(Items) rejected nil")
+	}
+	expectError(t, Field("roles", &[]string{"x"}, optional), 0, Violation{"roles[0]", "ROLE", "must be a role"})
+	stop := errors.New("stop")
+	if err := Check([]int{1}, Items(func(int) error { return stop })); err != stop {
+		t.Fatalf("Items must pass other errors through, got %v", err)
+	}
+}
+
 func TestFieldAndNestedPaths(t *testing.T) {
 	city := &Error{Violations: []Violation{{"city", "REQUIRED", "is required"}}}
 	rule := func(int) error { return fmt.Errorf("wrapped: %w", city) }

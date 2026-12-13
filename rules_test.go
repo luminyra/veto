@@ -130,6 +130,11 @@ func TestSliceRules(t *testing.T) {
 	expectError(t, NotEmpty(Roles(nil)), 0, Violation{"", "REQUIRED", "is required"})
 	expectError(t, MaxItems[int](1)([]int{1, 2}), 0, Violation{"", "TOO_MANY", "must have at most 1 item"})
 	expectError(t, MaxItems[int](2)([]int{1, 2, 3}), 0, Violation{"", "TOO_MANY", "must have at most 2 items"})
+	if MinItems[int](0)(nil) != nil || MinItems[int](2)([]int{1, 2}) != nil {
+		t.Fatal("MinItems rejected a slice that is long enough")
+	}
+	expectError(t, MinItems[int](1)(nil), 0, Violation{"", "TOO_FEW", "must have at least 1 item"})
+	expectError(t, Field("tags", []string{"a"}, MinItems[string](2)), 0, Violation{"tags", "TOO_FEW", "must have at least 2 items"})
 	short := Roles{"admin", "member", "viewer", "admin", "member", "admin", "member"}
 	long := slices.Clone(short)
 	for i := len(long); i < 17; i++ {
@@ -153,7 +158,7 @@ func TestSliceRules(t *testing.T) {
 func TestInvalidConstructors(t *testing.T) {
 	for _, fn := range []func(){
 		func() { _ = MinRunes(-1) }, func() { _ = MaxRunes(-1) },
-		func() { _ = MaxItems[int](-1) }, func() { _ = Between(2, 1) },
+		func() { _ = MaxItems[int](-1) }, func() { _ = MinItems[int](-1) }, func() { _ = Between(2, 1) },
 		func() { _ = OneOf[string]() }, func() { _ = Match(nil) },
 	} {
 		expectPanic(t, fn)
