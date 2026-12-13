@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
+Released as `v0.2.0`.
+
 ### Added
 
 - `Error.Unwrap` returns each violation as an error with a `Field` method, so a caller can report violations one by one without importing veto.
