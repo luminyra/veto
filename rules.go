@@ -6,7 +6,26 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
+
+// show writes a bound for a message. Durations are written as they are
+// usually typed, 24h rather than 24h0m0s.
+func show(v any) string {
+	d, ok := v.(time.Duration)
+	if !ok {
+		return fmt.Sprint(v)
+	}
+	s := d.String()
+	s, _ = strings.CutSuffix(s, "m0s")
+	if s != d.String() {
+		s += "m"
+	}
+	if t, ok := strings.CutSuffix(s, "h0m"); ok {
+		s = t + "h"
+	}
+	return s
+}
 
 // Required rejects the zero value of T.
 func Required[T comparable](v T) error {
@@ -25,7 +44,7 @@ func OneOf[T comparable](values ...T) Rule[T] {
 	values = slices.Clone(values)
 	names := make([]string, min(len(values), 10))
 	for i := range names {
-		names[i] = fmt.Sprint(values[i])
+		names[i] = show(values[i])
 	}
 	message := "must be one of " + strings.Join(names, ", ")
 	if len(values) > len(names) {
@@ -39,11 +58,11 @@ func OneOf[T comparable](values ...T) Rule[T] {
 	}
 }
 
-// Min accepts values at or above n.
+// Min accepts values at or above n. Like Max and Between, it rejects NaN.
 func Min[T cmp.Ordered](n T) Rule[T] {
-	message := "must be at least " + fmt.Sprint(n)
+	message := "must be at least " + show(n)
 	return func(v T) error {
-		if v < n {
+		if !(v >= n) {
 			return violation("TOO_SMALL", message)
 		}
 		return nil
@@ -52,9 +71,9 @@ func Min[T cmp.Ordered](n T) Rule[T] {
 
 // Max accepts values at or below n.
 func Max[T cmp.Ordered](n T) Rule[T] {
-	message := "must be at most " + fmt.Sprint(n)
+	message := "must be at most " + show(n)
 	return func(v T) error {
-		if v > n {
+		if !(v <= n) {
 			return violation("TOO_LARGE", message)
 		}
 		return nil
@@ -67,9 +86,9 @@ func Between[T cmp.Ordered](lo, hi T) Rule[T] {
 	if lo > hi {
 		panic("veto: Between requires lo <= hi")
 	}
-	message := "must be between " + fmt.Sprint(lo) + " and " + fmt.Sprint(hi)
+	message := "must be between " + show(lo) + " and " + show(hi)
 	return func(v T) error {
-		if v < lo || v > hi {
+		if !(v >= lo && v <= hi) {
 			return violation("OUT_OF_RANGE", message)
 		}
 		return nil

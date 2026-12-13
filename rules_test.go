@@ -3,6 +3,7 @@ package veto
 import (
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -24,7 +25,7 @@ func TestRequiredAndOrderedRules(t *testing.T) {
 		{"over", Max(5)(6), "TOO_LARGE", "must be at most 5"},
 		{"before", Between[int32](1, 3)(0), "OUT_OF_RANGE", "must be between 1 and 3"},
 		{"after", Between(1, 3)(4), "OUT_OF_RANGE", "must be between 1 and 3"},
-		{"duration", Between(time.Minute, time.Hour)(time.Second), "OUT_OF_RANGE", "must be between 1m0s and 1h0m0s"},
+		{"duration", Between(time.Minute, time.Hour)(time.Second), "OUT_OF_RANGE", "must be between 1m and 1h"},
 		{"choice", OneOf("admin", "viewer")("secret"), "ONE_OF", "must be one of admin, viewer"},
 		{"truncate", OneOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)(0), "ONE_OF", "must be one of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …"},
 	} {
@@ -161,4 +162,37 @@ func TestInvalidConstructors(t *testing.T) {
 
 func TestRequiredStopsEmail(t *testing.T) {
 	expectError(t, Field("email", "", Required, Email), 0, Violation{"email", "REQUIRED", "is required"})
+}
+
+func TestDurationBounds(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		24 * time.Hour:          "must be at most 24h",
+		90 * time.Minute:        "must be at most 1h30m",
+		time.Minute:             "must be at most 1m",
+		90 * time.Second:        "must be at most 1m30s",
+		1500 * time.Millisecond: "must be at most 1.5s",
+		0:                       "must be at most 0s",
+		time.Hour + time.Second: "must be at most 1h0m1s",
+	} {
+		err := Check(d+1, Max(d))
+		if err == nil || err.Error() != want {
+			t.Errorf("Max(%v): %v, want %q", d, err, want)
+		}
+	}
+	if err := Check(time.Duration(0), Between(time.Second, time.Minute)); err == nil || err.Error() != "must be between 1s and 1m" {
+		t.Errorf("Between: %v", err)
+	}
+}
+
+func TestOrderedRulesRejectNaN(t *testing.T) {
+	nan := math.NaN()
+	for name, err := range map[string]error{
+		"Min":     Check(nan, Min(0.0)),
+		"Max":     Check(nan, Max(1.0)),
+		"Between": Check(nan, Between(0.0, 1.0)),
+	} {
+		if err == nil {
+			t.Errorf("%s accepted NaN", name)
+		}
+	}
 }

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Messages from `Min`, `Max`, `Between` and `OneOf` write durations as they are usually typed, such as `24h` and `1h30m` instead of `24h0m0s` and `1h30m0s`.
+
+### Fixed
+
+- `Min`, `Max` and `Between` reject NaN, which every comparison let through.
+
 ## [0.1.0] - 2026-12-10
 
 Released as `v0.1.0`.

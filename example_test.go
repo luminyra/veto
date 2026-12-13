@@ -236,7 +236,7 @@ func Example_conf() {
 	cfg := config{Issuer: "https://issuer.example.com", TTL: 2 * time.Second}
 	// conf.Load calls this method after it loads the fields.
 	fmt.Println(cfg.Validate())
-	// Output: TTL must be between 1m0s and 24h0m0s
+	// Output: TTL must be between 1m and 24h
 }
 
 func Example_crossField() {
