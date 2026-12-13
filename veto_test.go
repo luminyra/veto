@@ -141,3 +141,25 @@ func TestOptionalAndWhen(t *testing.T) {
 		t.Fatal("wrong conditional result")
 	}
 }
+
+func TestUnwrap(t *testing.T) {
+	var items []error
+	for i := range 101 {
+		items = append(items, Field("item", i, Max(-1)))
+	}
+	err := All(append([]error{Field("name", "", Required[string])}, items...)...)
+	parts := err.(interface{ Unwrap() []error }).Unwrap()
+	if len(parts) != 101 {
+		t.Fatalf("parts = %d, want 100 violations and the omitted count", len(parts))
+	}
+	first, ok := parts[0].(interface{ Field() string })
+	if !ok || first.Field() != "name" || parts[0].Error() != "is required" {
+		t.Fatalf("first part = %v", parts[0])
+	}
+	if got := parts[100].Error(); got != "and 2 more" {
+		t.Fatalf("last part = %q", got)
+	}
+	if _, ok := errors.AsType[*Error](err); !ok {
+		t.Fatal("the error is no longer an *Error")
+	}
+}

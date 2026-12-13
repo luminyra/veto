@@ -2,6 +2,7 @@ package veto
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -53,6 +54,32 @@ func (e *Error) Error() string {
 	}
 	return message.String()
 }
+
+// Unwrap returns each violation as an error of its own, followed by one
+// that counts the omitted violations, if any. A violation's Error returns
+// its message, and its Field method its field, so a caller that does not
+// import veto, such as github.com/luminyra/conf, can report each one under
+// the field it names:
+//
+//	if f, ok := err.(interface{ Field() string }); ok { ... }
+func (e *Error) Unwrap() []error {
+	errs := make([]error, 0, len(e.Violations)+1)
+	for _, v := range e.Violations {
+		errs = append(errs, violationError{v})
+	}
+	if e.Omitted > 0 {
+		errs = append(errs, fmt.Errorf("and %d more", e.Omitted))
+	}
+	return errs
+}
+
+// violationError is one violation as [Error.Unwrap] returns it.
+type violationError struct{ v Violation }
+
+func (e violationError) Error() string { return e.v.Message }
+
+// Field returns the path of the invalid field, or "" for the whole value.
+func (e violationError) Field() string { return e.v.Field }
 
 var reasonPattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,61}[A-Z0-9]$`)
 

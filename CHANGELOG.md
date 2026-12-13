@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Error.Unwrap` returns each violation as an error with a `Field` method, so a caller can report violations one by one without importing veto.
+
 ### Changed
 
 - Messages from `Min`, `Max`, `Between` and `OneOf` write durations as they are usually typed, such as `24h` and `1h30m` instead of `24h0m0s` and `1h30m0s`.
