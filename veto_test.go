@@ -40,6 +40,21 @@ func TestFail(t *testing.T) {
 	expectPanic(t, func() { _ = Fail("VALID", "") })
 }
 
+func TestNewRule(t *testing.T) {
+	sku := NewRule("SKU", "must be a SKU", func(s string) bool { return strings.HasPrefix(s, "SKU-") })
+	if sku("SKU-1") != nil {
+		t.Fatal("NewRule rejected a valid value")
+	}
+	expectError(t, Field("sku", "x", sku), 0, Violation{"sku", "SKU", "must be a SKU"})
+	// A malformed reason panics when the rule is created, not when a value
+	// fails it.
+	for _, reason := range []string{"", "A", "sku", "A-B", strings.Repeat("A", 64)} {
+		expectPanic(t, func() { _ = NewRule(reason, "message", func(string) bool { return true }) })
+	}
+	expectPanic(t, func() { _ = NewRule("VALID", "", func(string) bool { return true }) })
+	expectPanic(t, func() { _ = NewRule[string]("VALID", "message", nil) })
+}
+
 func TestFieldAndNestedPaths(t *testing.T) {
 	city := &Error{Violations: []Violation{{"city", "REQUIRED", "is required"}}}
 	rule := func(int) error { return fmt.Errorf("wrapped: %w", city) }

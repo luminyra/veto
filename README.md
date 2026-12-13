@@ -138,7 +138,9 @@ cfg, err := conf.Load[Config](conf.Env("IAM_"))
 
 A custom rule is any `func(T) error`. Return `Fail` with a stable reason
 matching `^[A-Z][A-Z0-9_]{0,61}[A-Z0-9]$` and a developer-facing message
-that omits the input value. Use a closure over the request for a
+that omits the input value. For a rule that is a yes-or-no check, prefer
+`NewRule(reason, message, ok)`: it checks the reason when the rule is
+created, while `Fail` can only check it once an invalid value arrives. Use a closure over the request for a
 cross-field rule. Use `Optional` to accept nil pointers.
 
 `Field` stops at the first failed rule for that value. `All` preserves

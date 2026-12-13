@@ -85,11 +85,42 @@ var reasonPattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,61}[A-Z0-9]$`)
 
 // Fail creates an unnamed violation for use in a rule. [Field] and [Each]
 // add the path. Fail panics for an empty message or an invalid reason code.
+// Because a rule calls Fail only for invalid input, a bad reason surfaces
+// only then; prefer [NewRule], which checks it when the rule is created.
 func Fail(reason, message string) error {
-	if !reasonPattern.MatchString(reason) || message == "" {
+	if !validReason(reason, message) {
 		panic("veto: Fail requires a 2–63 character UPPER_SNAKE_CASE reason and a nonempty message")
 	}
 	return violation(reason, message)
+}
+
+// NewRule returns a rule that accepts the values for which ok returns true
+// and otherwise reports a violation with reason and message, as [Fail]
+// does. It checks reason and message when it is called, so a malformed
+// reason panics where the rule is defined, typically at package
+// initialization, rather than on the first invalid input. NewRule panics
+// for an empty message, an invalid reason code or a nil ok.
+//
+//	var sku = veto.NewRule("SKU", "must be a SKU", func(s string) bool {
+//		return strings.HasPrefix(s, "SKU-")
+//	})
+func NewRule[T any](reason, message string, ok func(T) bool) Rule[T] {
+	if !validReason(reason, message) {
+		panic("veto: NewRule requires a 2–63 character UPPER_SNAKE_CASE reason and a nonempty message")
+	}
+	if ok == nil {
+		panic("veto: NewRule requires a predicate")
+	}
+	return func(v T) error {
+		if ok(v) {
+			return nil
+		}
+		return violation(reason, message)
+	}
+}
+
+func validReason(reason, message string) bool {
+	return reasonPattern.MatchString(reason) && message != ""
 }
 
 func violation(reason, message string) *Error {
