@@ -164,10 +164,38 @@ default to `int`. Pass typed proto enum constants to `OneOf` and write
 `MaxItems` always need the element type, since they have no argument to
 infer it from.
 
+## Translate messages
+
+`Violation.Message` is English and stable. `Violation.Params` holds its
+variable parts, so a translator can write the sentence again in another
+language:
+
+| Reason | Params |
+| --- | --- |
+| `TOO_SHORT`, `TOO_LONG`, `TOO_FEW`, `TOO_MANY` | `count` (int) |
+| `TOO_SMALL` | `min` (string, as in the message) |
+| `TOO_LARGE` | `max` (string) |
+| `OUT_OF_RANGE` | `min`, `max` (strings) |
+| `ONE_OF` | `values` ([]string, at most ten and then `…`) |
+| `DUPLICATE` | `index` (int), of the first occurrence |
+
+Other built-in rules have none. A custom rule names its own with
+`NewRuleParams` or `FailParams`:
+
+```go
+var page = veto.NewRuleParams("MULTIPLE", "must be a multiple of 10",
+	map[string]any{"of": 10}, func(n int) bool { return n%10 == 0 })
+```
+
+A rule builds its map once and every violation shares it, so treat it as
+read only; a passing value allocates nothing. `github.com/luminyra/glot`
+ships translations of the built-in reasons under keys `veto/<REASON>`, and
+trans translates violations with them: see glot's README.
+
 ## Scope
 
-veto checks input without mutating it. The application owns rules,
-translations, and any normalization. Validation uses typed functions
+veto checks input without mutating it. The application owns rules and any
+normalization. Validation uses typed functions
 without struct tags, reflection, or generated rules from proto
 annotations. Map and time.Time comparisons, fp.Option adapters, dove
 auto-validation, and splitting a conf error into multiple field errors
@@ -176,9 +204,9 @@ are outside this release.
 ## Benchmarks
 
 Five fields using Required, MaxRunes, OneOf, Each and Email, among other
-rules. Apple M4, Go 1.27.3, median of 10 runs.
+rules. Apple M4, Go 1.27.3, median of 6 runs.
 
 | Request | ns/op | B/op | allocs/op |
 | --- | ---: | ---: | ---: |
-| Valid | 45.91 | 0 | 0 |
-| Invalid | 279.05 | 1,016 | 21 |
+| Valid | 47.26 | 0 | 0 |
+| Invalid | 326.45 | 1,208 | 21 |

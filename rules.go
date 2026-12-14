@@ -51,21 +51,25 @@ func OneOf[T comparable](values ...T) Rule[T] {
 	message := "must be one of " + strings.Join(names, ", ")
 	if len(values) > len(names) {
 		message += ", …"
+		names = append(names, "…")
 	}
+	params := map[string]any{"values": names}
 	return func(v T) error {
 		if slices.Contains(values, v) {
 			return nil
 		}
-		return violation("ONE_OF", message)
+		return violationWith("ONE_OF", message, params)
 	}
 }
 
 // Min accepts values at or above n. Like Max and Between, it rejects NaN.
 func Min[T cmp.Ordered](n T) Rule[T] {
-	message := "must be at least " + show(n)
+	bound := show(n)
+	message := "must be at least " + bound
+	params := map[string]any{"min": bound}
 	return func(v T) error {
 		if !(v >= n) {
-			return violation("TOO_SMALL", message)
+			return violationWith("TOO_SMALL", message, params)
 		}
 		return nil
 	}
@@ -73,10 +77,12 @@ func Min[T cmp.Ordered](n T) Rule[T] {
 
 // Max accepts values at or below n.
 func Max[T cmp.Ordered](n T) Rule[T] {
-	message := "must be at most " + show(n)
+	bound := show(n)
+	message := "must be at most " + bound
+	params := map[string]any{"max": bound}
 	return func(v T) error {
 		if !(v <= n) {
-			return violation("TOO_LARGE", message)
+			return violationWith("TOO_LARGE", message, params)
 		}
 		return nil
 	}
@@ -88,10 +94,12 @@ func Between[T cmp.Ordered](lo, hi T) Rule[T] {
 	if lo > hi {
 		panic("veto: Between requires lo <= hi")
 	}
-	message := "must be between " + show(lo) + " and " + show(hi)
+	low, high := show(lo), show(hi)
+	message := "must be between " + low + " and " + high
+	params := map[string]any{"min": low, "max": high}
 	return func(v T) error {
 		if !(v >= lo && v <= hi) {
-			return violation("OUT_OF_RANGE", message)
+			return violationWith("OUT_OF_RANGE", message, params)
 		}
 		return nil
 	}
@@ -147,6 +155,7 @@ func (e *Error) addDuplicate(first, repeated int) {
 		Field:   indexPath("", repeated),
 		Reason:  "DUPLICATE",
 		Message: "duplicates the item at index " + strconv.Itoa(first),
+		Params:  map[string]any{"index": first},
 	})
 }
 
@@ -154,9 +163,10 @@ func (e *Error) addDuplicate(first, repeated int) {
 // n. Like MaxItems, it needs the element type, as in MinItems[string](2).
 func MinItems[E any](n int) Rule[[]E] {
 	message := countMessage("must have at least ", n, "item")
+	params := map[string]any{"count": n}
 	return func(s []E) error {
 		if len(s) < n {
-			return violation("TOO_FEW", message)
+			return violationWith("TOO_FEW", message, params)
 		}
 		return nil
 	}
@@ -165,9 +175,10 @@ func MinItems[E any](n int) Rule[[]E] {
 // MaxItems accepts a slice of at most n elements. It panics for a negative n.
 func MaxItems[E any](n int) Rule[[]E] {
 	message := countMessage("must have at most ", n, "item")
+	params := map[string]any{"count": n}
 	return func(s []E) error {
 		if len(s) > n {
-			return violation("TOO_MANY", message)
+			return violationWith("TOO_MANY", message, params)
 		}
 		return nil
 	}

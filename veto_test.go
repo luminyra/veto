@@ -11,7 +11,7 @@ import (
 func expectError(t *testing.T, err error, omitted int, want ...Violation) *Error {
 	t.Helper()
 	e, ok := errors.AsType[*Error](err)
-	if !ok || e.Omitted != omitted || !slices.Equal(e.Violations, want) {
+	if !ok || e.Omitted != omitted || !slices.EqualFunc(e.Violations, want, same) {
 		t.Fatalf("error = %#v, want %v (omitted %d)", err, want, omitted)
 	}
 	return e
@@ -29,7 +29,7 @@ func expectPanic(t *testing.T, fn func()) {
 
 func TestFail(t *testing.T) {
 	for _, reason := range []string{"AB", "A1", "REQUIRED", "A" + strings.Repeat("_", 61) + "9"} {
-		e := expectError(t, Fail(reason, "%s remains literal"), 0, Violation{"", reason, "%s remains literal"})
+		e := expectError(t, Fail(reason, "%s remains literal"), 0, at("", reason, "%s remains literal"))
 		if e.Error() != "%s remains literal" {
 			t.Fatal(e)
 		}
@@ -45,7 +45,7 @@ func TestNewRule(t *testing.T) {
 	if sku("SKU-1") != nil {
 		t.Fatal("NewRule rejected a valid value")
 	}
-	expectError(t, Field("sku", "x", sku), 0, Violation{"sku", "SKU", "must be a SKU"})
+	expectError(t, Field("sku", "x", sku), 0, at("sku", "SKU", "must be a SKU"))
 	// A malformed reason panics when the rule is created, not when a value
 	// fails it.
 	for _, reason := range []string{"", "A", "sku", "A-B", strings.Repeat("A", 64)} {
@@ -61,16 +61,16 @@ func TestItems(t *testing.T) {
 		t.Fatal("Items rejected valid elements")
 	}
 	expectError(t, Field("roles", []string{"admin", "", "owner"}, NotEmpty, Items(Required, role)), 0,
-		Violation{"roles[1]", "REQUIRED", "is required"},
-		Violation{"roles[2]", "ROLE", "must be a role"})
+		at("roles[1]", "REQUIRED", "is required"),
+		at("roles[2]", "ROLE", "must be a role"))
 	// It stops at the first failing rule of the field, as Field does.
-	expectError(t, Field("roles", []string(nil), NotEmpty, Items(role)), 0, Violation{"roles", "REQUIRED", "is required"})
-	expectError(t, Check([]string{"x"}, Items(role)), 0, Violation{"[0]", "ROLE", "must be a role"})
+	expectError(t, Field("roles", []string(nil), NotEmpty, Items(role)), 0, at("roles", "REQUIRED", "is required"))
+	expectError(t, Check([]string{"x"}, Items(role)), 0, at("[0]", "ROLE", "must be a role"))
 	optional := Optional(Items(role))
 	if optional(nil) != nil {
 		t.Fatal("Optional(Items) rejected nil")
 	}
-	expectError(t, Field("roles", &[]string{"x"}, optional), 0, Violation{"roles[0]", "ROLE", "must be a role"})
+	expectError(t, Field("roles", &[]string{"x"}, optional), 0, at("roles[0]", "ROLE", "must be a role"))
 	stop := errors.New("stop")
 	if err := Check([]int{1}, Items(func(int) error { return stop })); err != stop {
 		t.Fatalf("Items must pass other errors through, got %v", err)
@@ -78,19 +78,19 @@ func TestItems(t *testing.T) {
 }
 
 func TestFieldAndNestedPaths(t *testing.T) {
-	city := &Error{Violations: []Violation{{"city", "REQUIRED", "is required"}}}
+	city := &Error{Violations: []Violation{at("city", "REQUIRED", "is required")}}
 	rule := func(int) error { return fmt.Errorf("wrapped: %w", city) }
-	a := expectError(t, Field("address", 0, rule), 0, Violation{"address.city", "REQUIRED", "is required"})
-	b := expectError(t, Field("billing", 0, rule), 0, Violation{"billing.city", "REQUIRED", "is required"})
+	a := expectError(t, Field("address", 0, rule), 0, at("address.city", "REQUIRED", "is required"))
+	b := expectError(t, Field("billing", 0, rule), 0, at("billing.city", "REQUIRED", "is required"))
 	if city.Violations[0].Field != "city" || a == b {
 		t.Fatal("prefixing mutated or reused a violation")
 	}
 	expectError(t, Field("", 0, rule), 0, city.Violations...)
 	expectError(t, Check(0, rule), 0, city.Violations...)
 	index := func(int) error {
-		return &Error{Violations: []Violation{{"[3]", "DUPLICATE", "duplicates the item at index 0"}}}
+		return &Error{Violations: []Violation{at("[3]", "DUPLICATE", "duplicates the item at index 0")}}
 	}
-	expectError(t, Field("roles", 0, index), 0, Violation{"roles[3]", "DUPLICATE", "duplicates the item at index 0"})
+	expectError(t, Field("roles", 0, index), 0, at("roles[3]", "DUPLICATE", "duplicates the item at index 0"))
 	err := Field("a", 0, func(int) error {
 		return Each("b", []int{1, 2, 3}, func(n int) error {
 			if n == 3 {
@@ -99,8 +99,8 @@ func TestFieldAndNestedPaths(t *testing.T) {
 			return nil
 		})
 	})
-	expectError(t, err, 0, Violation{"a.b[2].c", "INVALID", "failed"})
-	expectError(t, Each("", []int{0}, func(int) error { return Fail("INVALID", "failed") }), 0, Violation{"[0]", "INVALID", "failed"})
+	expectError(t, err, 0, at("a.b[2].c", "INVALID", "failed"))
+	expectError(t, Each("", []int{0}, func(int) error { return Fail("INVALID", "failed") }), 0, at("[0]", "INVALID", "failed"))
 }
 
 func TestStopsAndPassesThrough(t *testing.T) {
@@ -133,10 +133,10 @@ func TestStopsAndPassesThrough(t *testing.T) {
 }
 
 func TestAllLimitAndFormatting(t *testing.T) {
-	one := &Error{Violations: []Violation{{"name", "REQUIRED", "is required"}}}
+	one := &Error{Violations: []Violation{at("name", "REQUIRED", "is required")}}
 	two := Fail("EMAIL", "must be an email address")
 	err := All(nil, fmt.Errorf("wrapped: %w", one), nil, two)
-	expectError(t, err, 0, one.Violations[0], Violation{"", "EMAIL", "must be an email address"})
+	expectError(t, err, 0, one.Violations[0], at("", "EMAIL", "must be an email address"))
 	if err.Error() != "name is required; must be an email address" {
 		t.Fatal(err)
 	}
@@ -171,8 +171,8 @@ func TestOptionalAndWhen(t *testing.T) {
 		t.Fatal("nil pointer must be accepted")
 	}
 	n := 0
-	expectError(t, optional(&n), 0, Violation{"", "INVALID", "invalid"})
-	expectError(t, Field("value", &n, optional), 0, Violation{"value", "INVALID", "invalid"})
+	expectError(t, optional(&n), 0, at("", "INVALID", "invalid"))
+	expectError(t, Field("value", &n, optional), 0, at("value", "INVALID", "invalid"))
 	err := errors.New("failed")
 	if When(false, err) != nil || When(true, err) != err {
 		t.Fatal("wrong conditional result")
@@ -199,4 +199,14 @@ func TestUnwrap(t *testing.T) {
 	if _, ok := errors.AsType[*Error](err); !ok {
 		t.Fatal("the error is no longer an *Error")
 	}
+}
+
+// at builds the expected violation; [same] ignores Params, which
+// TestParams checks.
+func at(field, reason, message string) Violation {
+	return Violation{Field: field, Reason: reason, Message: message}
+}
+
+func same(a, b Violation) bool {
+	return a.Field == b.Field && a.Reason == b.Reason && a.Message == b.Message
 }

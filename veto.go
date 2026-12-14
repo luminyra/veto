@@ -3,6 +3,7 @@ package veto
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -22,6 +23,10 @@ type Violation struct {
 	Reason string
 	// Message describes the problem. Built-in rules never include the value.
 	Message string
+	// Params holds the variable parts of Message by name, such as "count"
+	// or "min", for a translator. It is nil when the message has none. A
+	// rule shares one map among its violations, so do not modify it.
+	Params map[string]any
 }
 
 // Error lists violations. [All] and [Each] retain at most 100 violations.
@@ -105,18 +110,40 @@ func Fail(reason, message string) error {
 //		return strings.HasPrefix(s, "SKU-")
 //	})
 func NewRule[T any](reason, message string, ok func(T) bool) Rule[T] {
+	return NewRuleParams(reason, message, nil, ok)
+}
+
+// NewRuleParams is [NewRule] for a message with variable parts, which params
+// names for a translator, as in
+//
+//	var even = veto.NewRuleParams("MULTIPLE", "must be a multiple of 2",
+//		map[string]any{"of": 2}, func(n int) bool { return n%2 == 0 })
+//
+// It copies params once, and every violation of the rule shares the copy.
+func NewRuleParams[T any](reason, message string, params map[string]any, ok func(T) bool) Rule[T] {
 	if !validReason(reason, message) {
 		panic("veto: NewRule requires a 2–63 character UPPER_SNAKE_CASE reason and a nonempty message")
 	}
 	if ok == nil {
 		panic("veto: NewRule requires a predicate")
 	}
+	params = maps.Clone(params)
 	return func(v T) error {
 		if ok(v) {
 			return nil
 		}
-		return violation(reason, message)
+		return violationWith(reason, message, params)
 	}
+}
+
+// FailParams is [Fail] for a message with variable parts, which params names
+// for a translator. The violation keeps params, so do not modify it
+// afterwards.
+func FailParams(reason, message string, params map[string]any) error {
+	if !validReason(reason, message) {
+		panic("veto: FailParams requires a 2–63 character UPPER_SNAKE_CASE reason and a nonempty message")
+	}
+	return violationWith(reason, message, params)
 }
 
 func validReason(reason, message string) bool {
@@ -124,7 +151,11 @@ func validReason(reason, message string) bool {
 }
 
 func violation(reason, message string) *Error {
-	return &Error{Violations: []Violation{{Reason: reason, Message: message}}}
+	return violationWith(reason, message, nil)
+}
+
+func violationWith(reason, message string, params map[string]any) *Error {
+	return &Error{Violations: []Violation{{Reason: reason, Message: message, Params: params}}}
 }
 
 // Field runs rules in order, stopping at the first error. It prefixes each

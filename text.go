@@ -12,9 +12,10 @@ import (
 // for a negative n.
 func MinRunes(n int) Rule[string] {
 	message := countMessage("must be at least ", n, "character")
+	params := map[string]any{"count": n}
 	return func(s string) error {
 		if utf8.RuneCountInString(s) < n {
-			return violation("TOO_SHORT", message)
+			return violationWith("TOO_SHORT", message, params)
 		}
 		return nil
 	}
@@ -24,9 +25,10 @@ func MinRunes(n int) Rule[string] {
 // for a negative n.
 func MaxRunes(n int) Rule[string] {
 	message := countMessage("must be at most ", n, "character")
+	params := map[string]any{"count": n}
 	return func(s string) error {
 		if utf8.RuneCountInString(s) > n {
-			return violation("TOO_LONG", message)
+			return violationWith("TOO_LONG", message, params)
 		}
 		return nil
 	}
