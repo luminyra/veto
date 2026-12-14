@@ -1,6 +1,7 @@
 package veto_test
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"time"
@@ -248,4 +249,21 @@ func Example_crossField() {
 		return nil
 	}))
 	// Output: end_time must be after start_time
+}
+
+// NewRuleParams names the variable parts of a message in params. A
+// translator fills them in from Violation.Params, which the rule shares
+// among its violations, so the reader must not change it.
+func ExampleNewRuleParams() {
+	even := veto.NewRuleParams("MULTIPLE", "must be a multiple of 2",
+		map[string]any{"of": 2}, func(n int) bool { return n%2 == 0 })
+	err := veto.Field("count", 7, even)
+	if verr, ok := errors.AsType[*veto.Error](err); ok {
+		v := verr.Violations[0]
+		fmt.Println(v.Field, v.Reason, v.Message)
+		fmt.Println(v.Params["of"], v.Params)
+	}
+	// Output:
+	// count MULTIPLE must be a multiple of 2
+	// 2 map[of:2]
 }
