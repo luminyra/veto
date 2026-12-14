@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+Released as `v0.3.0`.
+
 ### Added
 
 - `Violation.Params` holds the variable parts of a message for translators: `count` for `TOO_SHORT`, `TOO_LONG`, `TOO_FEW` and `TOO_MANY`, `min` and `max` for `TOO_SMALL`, `TOO_LARGE` and `OUT_OF_RANGE`, `values` for `ONE_OF` and `index` for `DUPLICATE`. Rules share one map per rule; a passing value allocates nothing more.
