@@ -1,4 +1,4 @@
-<img align="right" src="https://images.luminyra.dev/luminyra/github/veto/logo.webp" alt="A brass go/no-go gauge with a teal grip and a coral no-go end." width="96" height="96">
+<img align="right" src="https://images.luminyra.dev/luminyra/github/veto/logo-v4.webp" alt="A form marked with a cross." width="96" height="96">
 
 # veto
 
@@ -7,7 +7,7 @@ veto validates requests and configuration with ordinary Go functions. Use
 violations together. Rules use the standard library and can be shared across
 goroutines.
 
-<p align="center"><img src="https://images.luminyra.dev/luminyra/github/veto/cover.webp" alt="A brass go/no-go gauge on a walnut stand beside form cards, one flagged with a coral tab." width="640"></p>
+<p align="center"><img src="https://images.luminyra.dev/luminyra/github/veto/cover-v4.webp" alt="A validator marks one form with a cross and another with a check." width="640"></p>
 
 ```sh
 go get github.com/luminyra/veto
@@ -56,7 +56,7 @@ func (a *Address) Validate() error {
 }
 ```
 
-<p align="center"><a href="https://images.luminyra.dev/luminyra/github/veto/demo.webp"><img src="https://images.luminyra.dev/luminyra/github/veto/demo.webp" alt="A request with an empty name and the email ada@ fails the Required and Email rules and returns 400 Bad Request listing name REQUIRED and email EMAIL." width="760"></a></p>
+<p align="center"><a href="https://images.luminyra.dev/luminyra/github/veto/demo-v4.webp"><img src="https://images.luminyra.dev/luminyra/github/veto/demo-v4.webp" alt="An empty name and the email ada@ trigger REQUIRED and EMAIL in one 400 Bad Request response." width="760"></a></p>
 
 With valid roles and address and invalid name and email, the native gRPC
 client receives `InvalidArgument` with one `google.rpc.BadRequest`. Its
