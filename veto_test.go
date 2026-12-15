@@ -210,3 +210,16 @@ func at(field, reason, message string) Violation {
 func same(a, b Violation) bool {
 	return a.Field == b.Field && a.Reason == b.Reason && a.Message == b.Message
 }
+
+func TestAllJoinedViolations(t *testing.T) {
+	db := errors.New("database")
+	a, b := Fail("ONE", "one"), Fail("TWO", "two")
+	for _, err := range []error{errors.Join(db, a), fmt.Errorf("wrapped: %w", errors.Join(b, db))} {
+		if !errors.Is(All(err), db) {
+			t.Errorf("lost database error: %v", err)
+		}
+	}
+	if err := All(errors.Join(a, b)); err.Error() != "one; two" {
+		t.Error(err)
+	}
+}

@@ -13,6 +13,8 @@ goroutines.
 go get github.com/luminyra/veto
 ```
 
+Joined validation errors contribute all violations in order. A join containing a non-validation error is returned intact. `Match` captures the pattern at construction time.
+
 ## Validate a gRPC request
 
 Add a `Validate() error` method in the package containing the generated

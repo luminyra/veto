@@ -241,8 +241,28 @@ func All(errs ...error) error {
 const maxViolations = 100
 
 func asViolation(err error) (*Error, bool) {
-	e, ok := errors.AsType[*Error](err)
-	return e, ok && e != nil
+	for err != nil {
+		switch e := err.(type) {
+		case *Error:
+			return e, e != nil
+		case interface{ Unwrap() []error }:
+			var merged Error
+			for _, part := range e.Unwrap() {
+				v, ok := asViolation(part)
+				if !ok {
+					return nil, false
+				}
+				merged.add("", v)
+			}
+			return &merged, len(merged.Violations) > 0 || merged.Omitted > 0
+		case interface{ Unwrap() error }:
+			err = e.Unwrap()
+		default:
+			v, ok := errors.AsType[*Error](err)
+			return v, ok && v != nil
+		}
+	}
+	return nil, false
 }
 
 func (e *Error) add(prefix string, other *Error) {

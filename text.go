@@ -39,7 +39,7 @@ func Match(re *regexp.Regexp) Rule[string] {
 	if re == nil {
 		panic("veto: Match requires a regular expression")
 	}
-	pattern := re.Copy()
+	pattern := *re
 	return func(s string) error {
 		if !pattern.MatchString(s) {
 			return violation("INVALID_FORMAT", "has an invalid format")

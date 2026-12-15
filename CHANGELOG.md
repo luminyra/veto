@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Preserve mixed error joins, collect all joined violations and avoid deprecated Regexp.Copy.
+
 ## [0.3.0] - 2026-12-14
 
 Released as `v0.3.0`.
