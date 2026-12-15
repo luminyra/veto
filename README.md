@@ -1,4 +1,4 @@
-<img align="right" src="https://images.luminyra.dev/luminyra/github/veto/logo-v4.webp" alt="A form marked with a cross." width="96" height="96">
+<img align="right" src="https://images.luminyra.dev/luminyra/github/veto/logo-v5.webp" alt="An inspection slip with field corrections and a pencil." width="96" height="96">
 
 # veto
 
