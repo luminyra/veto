@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Preserve mixed error joins, collect all joined violations and avoid deprecated Regexp.Copy.
+- Preserve mixed error joins and collect all joined violations.
 
 ## [0.3.0] - 2026-12-14
 
