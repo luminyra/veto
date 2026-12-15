@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-15
+
+Released as `v0.3.1`.
+
 - Preserve mixed error joins and collect all joined violations.
 
 ## [0.3.0] - 2026-12-14
