@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-18
+
+Released as `v0.3.2`.
+
 - Give each violation its own `Params` map, so modifying one no longer changes later violations of the same rule.
 
 ## [0.3.1] - 2026-12-15
