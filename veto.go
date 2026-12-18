@@ -24,8 +24,8 @@ type Violation struct {
 	// Message describes the problem. Built-in rules never include the value.
 	Message string
 	// Params holds the variable parts of Message by name, such as "count"
-	// or "min", for a translator. It is nil when the message has none. A
-	// rule shares one map among its violations, so do not modify it.
+	// or "min", for a translator. It is nil when the message has none. Each
+	// violation has its own map, so modifying it does not affect others.
 	Params map[string]any
 }
 
@@ -119,7 +119,7 @@ func NewRule[T any](reason, message string, ok func(T) bool) Rule[T] {
 //	var even = veto.NewRuleParams("MULTIPLE", "must be a multiple of 2",
 //		map[string]any{"of": 2}, func(n int) bool { return n%2 == 0 })
 //
-// It copies params once, and every violation of the rule shares the copy.
+// It copies params, and each violation of the rule gets its own copy.
 func NewRuleParams[T any](reason, message string, params map[string]any, ok func(T) bool) Rule[T] {
 	if !validReason(reason, message) {
 		panic("veto: NewRule requires a 2–63 character UPPER_SNAKE_CASE reason and a nonempty message")
@@ -137,8 +137,7 @@ func NewRuleParams[T any](reason, message string, params map[string]any, ok func
 }
 
 // FailParams is [Fail] for a message with variable parts, which params names
-// for a translator. The violation keeps params, so do not modify it
-// afterwards.
+// for a translator. The violation keeps a copy of params.
 func FailParams(reason, message string, params map[string]any) error {
 	if !validReason(reason, message) {
 		panic("veto: FailParams requires a 2–63 character UPPER_SNAKE_CASE reason and a nonempty message")
@@ -154,8 +153,10 @@ func violation(reason, message string) *Error {
 	return violationWith(reason, message, nil)
 }
 
+// violationWith copies params, so a caller that modifies the Params of one
+// violation does not change those of the next.
 func violationWith(reason, message string, params map[string]any) *Error {
-	return &Error{Violations: []Violation{{Reason: reason, Message: message, Params: params}}}
+	return &Error{Violations: []Violation{{Reason: reason, Message: message, Params: maps.Clone(params)}}}
 }
 
 // Field runs rules in order, stopping at the first error. It prefixes each

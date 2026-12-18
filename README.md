@@ -189,8 +189,8 @@ var page = veto.NewRuleParams("MULTIPLE", "must be a multiple of 10",
 	map[string]any{"of": 10}, func(n int) bool { return n%10 == 0 })
 ```
 
-A rule builds its map once and every violation shares it, so treat it as
-read only; a passing value allocates nothing. `github.com/luminyra/glot`
+Each violation gets its own copy of the map, so modifying one does not
+affect others; a passing value allocates nothing. `github.com/luminyra/glot`
 ships translations of the built-in reasons under keys `veto/<REASON>`, and
 trans translates violations with them: see glot's README.
 

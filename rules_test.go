@@ -3,6 +3,7 @@ package veto
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"reflect"
 	"regexp"
@@ -255,6 +256,25 @@ func TestParams(t *testing.T) {
 	source["of"] = 9
 	if e, _ := errors.AsType[*Error](rule(1)); e.Violations[0].Params["of"] != 2 {
 		t.Error("params not copied")
+	}
+	// Each violation has its own map: modifying one leaves the next intact.
+	for _, rule := range []Rule[int]{even, Min(5), Max(0), Between(5, 9)} {
+		first, _ := errors.AsType[*Error](rule(3))
+		want := maps.Clone(first.Violations[0].Params)
+		clear(first.Violations[0].Params)
+		next, _ := errors.AsType[*Error](rule(3))
+		if !reflect.DeepEqual(next.Violations[0].Params, want) {
+			t.Errorf("params %v after modifying an earlier violation's, want %v", next.Violations[0].Params, want)
+		}
+	}
+	for _, rule := range []Rule[string]{MinRunes(5), OneOf("a")} {
+		first, _ := errors.AsType[*Error](rule("abc"))
+		want := maps.Clone(first.Violations[0].Params)
+		first.Violations[0].Params["count"] = -1
+		next, _ := errors.AsType[*Error](rule("abc"))
+		if !reflect.DeepEqual(next.Violations[0].Params, want) {
+			t.Errorf("params %v after modifying an earlier violation's, want %v", next.Violations[0].Params, want)
+		}
 	}
 	defer func() {
 		if recover() == nil {
