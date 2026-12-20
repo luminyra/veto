@@ -215,6 +215,9 @@ func Each[S ~[]E, E any](name string, s S, rules ...Rule[E]) error {
 // Field prefixes with its name, as in "roles[2]":
 //
 //	veto.Field("roles", r.Roles, veto.NotEmpty, veto.Items(roleName))
+//
+// Like [MinItems] and [MaxItems], it checks a []E: convert a named slice
+// type first, as in []string(r.Roles) for a type Roles []string.
 func Items[E any](rules ...Rule[E]) Rule[[]E] {
 	rules = slices.Clone(rules)
 	return func(s []E) error {

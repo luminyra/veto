@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-20
+
+Released as `v0.3.3`.
+
+- Document that `Items`, `MinItems` and `MaxItems` validate `[]E`, so a named slice type such as `type Roles []string` is converted first.
+
 ## [0.3.2] - 2026-12-18
 
 Released as `v0.3.2`.

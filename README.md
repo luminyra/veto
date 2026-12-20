@@ -164,7 +164,9 @@ Use `Between[int32](0, 100)` for a proto `int32`, since untyped literals
 default to `int`. Pass typed proto enum constants to `OneOf` and write
 `MaxItems[int64](100)` for a repeated `int64` field. `MinItems` and
 `MaxItems` always need the element type, since they have no argument to
-infer it from.
+infer it from. `Items`, `MinItems` and `MaxItems` are rules for `[]E`, so
+convert a named slice type first: `veto.Field("roles", []string(r.Roles),
+veto.MaxItems[string](10))` for `type Roles []string`.
 
 ## Translate messages
 
