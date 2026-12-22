@@ -28,8 +28,8 @@ func show(v any) string {
 }
 
 // Required rejects the zero value of T. For a string it rejects only "":
-// a string of spaces passes. Trim input before validating it, or add a rule
-// such as [MinRunes] or [Match], when blank text must be rejected.
+// a string of spaces passes. Use [NotBlank], or trim input before
+// validating it, when blank text must be rejected.
 func Required[T comparable](v T) error {
 	var zero T
 	if v == zero {

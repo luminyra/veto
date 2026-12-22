@@ -166,6 +166,83 @@ func ExamplePrintable() {
 	// Output: must not contain control characters
 }
 
+func ExampleNotBlank() {
+	fmt.Println(veto.Field("name", "   ", veto.NotBlank))
+	// Output: name must not be blank
+}
+
+func ExampleE164() {
+	fmt.Println(veto.E164("+14155552671"))
+	fmt.Println(veto.E164("415-555-2671"))
+	// Output:
+	// <nil>
+	// must be an E.164 phone number
+}
+
+func ExampleIP() {
+	fmt.Println(veto.IP("2001:db8::1"))
+	fmt.Println(veto.IP("192.0.2.1:80"))
+	// Output:
+	// <nil>
+	// must be an IP address
+}
+
+func ExampleCIDR() {
+	fmt.Println(veto.CIDR("10.0.0.0/8"))
+	fmt.Println(veto.CIDR("10.0.0.1"))
+	// Output:
+	// <nil>
+	// must be a CIDR prefix
+}
+
+func ExampleCurrency() {
+	fmt.Println(veto.Currency("USD"))
+	fmt.Println(veto.Currency("usd"))
+	// Output:
+	// <nil>
+	// must be an ISO 4217 currency code
+}
+
+func ExampleCountry() {
+	fmt.Println(veto.Country("JP"))
+	fmt.Println(veto.Country("USA"))
+	// Output:
+	// <nil>
+	// must be an ISO 3166-1 alpha-2 country code
+}
+
+func ExampleSlug() {
+	fmt.Println(veto.Slug("hello-world"))
+	fmt.Println(veto.Slug("Hello_World"))
+	// Output:
+	// <nil>
+	// must be a lowercase slug
+}
+
+func ExampleSemVer() {
+	fmt.Println(veto.SemVer("1.2.3-beta.1+build.4"))
+	fmt.Println(veto.SemVer("v1.2.3"))
+	// Output:
+	// <nil>
+	// must be a semantic version
+}
+
+func ExampleLuhn() {
+	fmt.Println(veto.Luhn("79927398713"))
+	fmt.Println(veto.Luhn("79927398714"))
+	// Output:
+	// <nil>
+	// must pass the Luhn check
+}
+
+func ExampleJSON() {
+	fmt.Println(veto.JSON(`{"ok":true}`))
+	fmt.Println(veto.JSON(`{ok:true}`))
+	// Output:
+	// <nil>
+	// must be valid JSON
+}
+
 func ExampleNotEmpty() {
 	type Roles []string
 	fmt.Println(veto.Field("roles", Roles(nil), veto.NotEmpty))

@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- `NotBlank` rejects empty or whitespace-only strings (`NOT_BLANK`).
+- `E164` validates ITU-T E.164 international phone numbers (`E164`).
+- `IP` and `CIDR` validate IPv4 and IPv6 addresses without a zone (`IP`) and CIDR prefixes (`CIDR`) using `net/netip`.
+- `Currency` validates active uppercase ISO 4217 Table A.1 currency and funds codes (`CURRENCY`), and `Country` validates officially assigned uppercase ISO 3166-1 alpha-2 country codes (`COUNTRY`).
+- `Slug` validates lowercase ASCII slugs separated by single hyphens (`SLUG`).
+- `SemVer` validates Semantic Versioning 2.0.0 strings without a leading `v` (`SEMVER`).
+- `Luhn` validates strings of at least two ASCII digits with the Luhn check-digit algorithm (`LUHN`).
+- `JSON` validates RFC 7493 JSON text using `encoding/json/jsontext` (`JSON`).
+
 ## [0.3.3] - 2026-12-20
 
 Released as `v0.3.3`.

@@ -123,6 +123,7 @@ cfg, err := conf.Load[Config](conf.Env("IAM_"))
 | Rule | Rejects | Reason |
 | --- | --- | --- |
 | `Required` | A comparable zero value; a string of spaces passes | `REQUIRED` |
+| `NotBlank` | An empty or whitespace-only string | `NOT_BLANK` |
 | `NotEmpty` | An empty or nil slice | `REQUIRED` |
 | `OneOf` | A value outside the allowed list | `ONE_OF` |
 | `Min` | A value below the lower limit | `TOO_SMALL` |
@@ -135,6 +136,15 @@ cfg, err := conf.Load[Config](conf.Env("IAM_"))
 | `URL` | Anything outside absolute HTTP(S) URLs without credentials | `URL` |
 | `UUID` | A value outside the 36-character hexadecimal form with hyphens | `UUID` |
 | `Printable` | Invalid UTF-8 or a Unicode control character | `PRINTABLE` |
+| `E164` | Anything outside ITU-T E.164 phone numbers (`+` and 2–15 digits) | `E164` |
+| `IP` | Anything outside IPv4 and IPv6 addresses without a zone | `IP` |
+| `CIDR` | Anything outside IPv4 and IPv6 CIDR prefixes | `CIDR` |
+| `Currency` | Anything outside active uppercase ISO 4217 alphabetic codes | `CURRENCY` |
+| `Country` | Anything outside officially assigned uppercase ISO 3166-1 alpha-2 codes | `COUNTRY` |
+| `Slug` | Empty strings or anything outside lowercase ASCII `[a-z0-9]` with single hyphens | `SLUG` |
+| `SemVer` | Anything outside Semantic Versioning 2.0.0 without a leading `v` | `SEMVER` |
+| `Luhn` | Fewer than two digits, non-digits, or numbers failing the Luhn check | `LUHN` |
+| `JSON` | Anything outside valid RFC 7493 JSON text | `JSON` |
 | `Unique` | Duplicate slice items, reported at the first repeated index per value | `DUPLICATE` |
 | `MinItems` | Too few items in an unnamed slice | `TOO_FEW` |
 | `MaxItems` | Too many items in an unnamed slice | `TOO_MANY` |
@@ -146,9 +156,8 @@ that omits the input value. For a rule that is a yes-or-no check, prefer
 `NewRule(reason, message, ok)`: it checks the reason when the rule is
 created, while `Fail` can only check it once an invalid value arrives.
 
-`Required` rejects only the zero value, so `"   "` passes. Trim strings
-before validating them, or add `MinRunes` or `Match`, when blank input must
-be rejected. `Items` turns element rules into a slice rule, so
+`Required` rejects only the zero value, so `"   "` passes. Use `NotBlank`,
+or trim strings before validating them, when blank input must be rejected. `Items` turns element rules into a slice rule, so
 `veto.Field("roles", r.Roles, veto.NotEmpty, veto.Items(roleName))` names
 the field once; `Each` remains for checking a slice on its own. Use a closure over the request for a
 cross-field rule. Use `Optional` to accept nil pointers.

@@ -1,0 +1,70 @@
+package veto
+
+// Currency accepts uppercase ISO 4217 alphabetic currency and funds codes
+// from Table A.1, such as "USD", "EUR" or "JPY".
+func Currency(s string) error {
+	if !hasCode(iso4217, s, 3) {
+		return violation("CURRENCY", "must be an ISO 4217 currency code")
+	}
+	return nil
+}
+
+// Country accepts uppercase ISO 3166-1 alpha-2 officially assigned country
+// codes, such as "US", "DE" or "JP".
+func Country(s string) error {
+	if !hasCode(iso3166Alpha2, s, 2) {
+		return violation("COUNTRY", "must be an ISO 3166-1 alpha-2 country code")
+	}
+	return nil
+}
+
+func hasCode(table, code string, width int) bool {
+	if len(code) != width {
+		return false
+	}
+	n := len(table) / width
+	lo, hi := 0, n
+	for lo < hi {
+		mid := (lo + hi) / 2
+		off := mid * width
+		if table[off:off+width] < code {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	if lo >= n {
+		return false
+	}
+	off := lo * width
+	return table[off:off+width] == code
+}
+
+// Sorted 3-byte ISO 4217 Table A.1 active alphabetic codes (Amendment 180, 178 entries).
+const iso4217 = "" +
+	"AEDAFNALLAMDAOAARSAUDAWGAZNBAMBBDBDTBHDBIFBMDBND" +
+	"BOBBOVBRLBSDBTNBWPBYNBZDCADCDFCHECHFCHWCLFCLPCNY" +
+	"COPCOUCRCCUPCVECZKDJFDKKDOPDZDEGPERNETBEURFJDFKP" +
+	"GBPGELGHSGIPGMDGNFGTQGYDHKDHNLHTGHUFIDRILSINRIQD" +
+	"IRRISKJMDJODJPYKESKGSKHRKMFKPWKRWKWDKYDKZTLAKLBP" +
+	"LKRLRDLSLLYDMADMDLMGAMKDMMKMNTMOPMRUMURMVRMWKMXN" +
+	"MXVMYRMZNNADNGNNIONOKNPRNZDOMRPABPENPGKPHPPKRPLN" +
+	"PYGQARRONRSDRUBRWFSARSBDSCRSDGSEKSGDSHPSLESOSSRD" +
+	"SSPSTNSVCSYPSZLTHBTJSTMTTNDTOPTRYTTDTWDTZSUAHUGX" +
+	"USDUSNUYIUYUUYWUZSVEDVESVNDVUVWSTXADXAFXAGXAUXBA" +
+	"XBBXBCXBDXCDXCGXDRXOFXPDXPFXPTXSUXTSXUAXXXYERZAR" +
+	"ZMWZWG"
+
+// Sorted 2-byte ISO 3166-1 alpha-2 officially assigned codes (249 entries).
+const iso3166Alpha2 = "" +
+	"ADAEAFAGAIALAMAOAQARASATAUAWAXAZBABBBDBEBFBGBHBI" +
+	"BJBLBMBNBOBQBRBSBTBVBWBYBZCACCCDCFCGCHCICKCLCMCN" +
+	"COCRCUCVCWCXCYCZDEDJDKDMDODZECEEEGEHERESETFIFJFK" +
+	"FMFOFRGAGBGDGEGFGGGHGIGLGMGNGPGQGRGSGTGUGWGYHKHM" +
+	"HNHRHTHUIDIEILIMINIOIQIRISITJEJMJOJPKEKGKHKIKMKN" +
+	"KPKRKWKYKZLALBLCLILKLRLSLTLULVLYMAMCMDMEMFMGMHMK" +
+	"MLMMMNMOMPMQMRMSMTMUMVMWMXMYMZNANCNENFNGNINLNONP" +
+	"NRNUNZOMPAPEPFPGPHPKPLPMPNPRPSPTPWPYQARERORSRURW" +
+	"SASBSCSDSESGSHSISJSKSLSMSNSOSRSSSTSVSXSYSZTCTDTF" +
+	"TGTHTJTKTLTMTNTOTRTTTVTWTZUAUGUMUSUYUZVAVCVEVGVI" +
+	"VNVUWFWSYEYTZAZMZW"

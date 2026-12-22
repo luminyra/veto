@@ -123,6 +123,163 @@ func TestUUID(t *testing.T) {
 	}
 }
 
+func TestNotBlank(t *testing.T) {
+	for _, s := range []string{"a", " a ", "\t好\n", "0"} {
+		if err := NotBlank(s); err != nil {
+			t.Errorf("%q: %v", s, err)
+		}
+	}
+	for _, s := range []string{"", " ", "   ", "\t\n\r\v\f", "\u00a0\u2000\u3000"} {
+		expectError(t, NotBlank(s), 0, at("", "NOT_BLANK", "must not be blank"))
+	}
+}
+
+func TestE164(t *testing.T) {
+	for _, phone := range []string{"+12", "+14155552671", "+8613800138000", "+123456789012345"} {
+		if err := E164(phone); err != nil {
+			t.Errorf("%q: %v", phone, err)
+		}
+	}
+	for _, phone := range []string{
+		"", "+", "+1", "+0123456789", "+1234567890123456",
+		"14155552671", "+1-415-555-2671", "+1 415 555 2671",
+		"+1415555267a", "+１２３", " +14155552671",
+	} {
+		expectError(t, E164(phone), 0, at("", "E164", "must be an E.164 phone number"))
+	}
+}
+
+func TestIPAndCIDR(t *testing.T) {
+	for _, ip := range []string{"0.0.0.0", "192.0.2.1", "255.255.255.255", "::", "::1", "2001:db8::1", "::ffff:192.0.2.1"} {
+		if err := IP(ip); err != nil {
+			t.Errorf("%q: %v", ip, err)
+		}
+	}
+	for _, ip := range []string{"", "256.0.0.1", "192.0.2", "192.0.2.1:80", "192.0.2.0/24", "01.02.03.04", "fe80::1%eth0", " 192.0.2.1", "example.com"} {
+		expectError(t, IP(ip), 0, at("", "IP", "must be an IP address"))
+	}
+	for _, cidr := range []string{"0.0.0.0/0", "10.0.0.0/8", "192.0.2.1/24", "192.0.2.1/32", "::/0", "::1/128", "2001:db8::/32"} {
+		if err := CIDR(cidr); err != nil {
+			t.Errorf("%q: %v", cidr, err)
+		}
+	}
+	for _, cidr := range []string{"", "10.0.0.1", "10.0.0.0/33", "10.0.0.0/-1", "10.0.0.0/", "10.0.0.0/08", "2001:db8::/129", "fe80::1%eth0/64", " 10.0.0.0/8"} {
+		expectError(t, CIDR(cidr), 0, at("", "CIDR", "must be a CIDR prefix"))
+	}
+}
+
+func TestCurrencyAndCountry(t *testing.T) {
+	verifyCodeTable(t, "iso4217", iso4217, 3, Currency)
+	verifyCodeTable(t, "iso3166Alpha2", iso3166Alpha2, 2, Country)
+	if len(iso3166Alpha2)/2 != 249 {
+		t.Fatalf("iso3166Alpha2 has %d entries, want 249", len(iso3166Alpha2)/2)
+	}
+	for _, code := range []string{"AED", "CNY", "EUR", "GBP", "JPY", "USD", "XAU", "XCG", "ZWG"} {
+		if err := Currency(code); err != nil {
+			t.Errorf("%q: %v", code, err)
+		}
+	}
+	for _, code := range []string{"", "US", "USDD", "usd", "AAA", "ZZZ", "BTC", "BGN", "HRK", "ANG", "123", "US "} {
+		expectError(t, Currency(code), 0, at("", "CURRENCY", "must be an ISO 4217 currency code"))
+	}
+	for _, code := range []string{"AD", "CN", "DE", "GB", "JP", "US", "ZW"} {
+		if err := Country(code); err != nil {
+			t.Errorf("%q: %v", code, err)
+		}
+	}
+	for _, code := range []string{"", "U", "USA", "us", "AA", "UK", "EU", "XX", "ZZ", "12", "U "} {
+		expectError(t, Country(code), 0, at("", "COUNTRY", "must be an ISO 3166-1 alpha-2 country code"))
+	}
+}
+
+func verifyCodeTable(t *testing.T, name, table string, width int, rule Rule[string]) {
+	t.Helper()
+	if len(table) == 0 || len(table)%width != 0 {
+		t.Fatalf("%s length %d is not a positive multiple of %d", name, len(table), width)
+	}
+	prev := ""
+	for i := 0; i < len(table); i += width {
+		code := table[i : i+width]
+		for j := range width {
+			if code[j] < 'A' || code[j] > 'Z' {
+				t.Fatalf("%s entry %q is not uppercase ASCII", name, code)
+			}
+		}
+		if code <= prev {
+			t.Fatalf("%s is not strictly sorted: %q after %q", name, code, prev)
+		}
+		if err := rule(code); err != nil {
+			t.Fatalf("%s entry %q rejected: %v", name, code, err)
+		}
+		prev = code
+	}
+}
+
+func TestSlug(t *testing.T) {
+	for _, slug := range []string{"a", "0", "workshop", "hello-world", "v2-api-01"} {
+		if err := Slug(slug); err != nil {
+			t.Errorf("%q: %v", slug, err)
+		}
+	}
+	for _, slug := range []string{"", "-", "-a", "a-", "a--b", "Hello", "hello_world", "hello world", "hello.world", "café"} {
+		expectError(t, Slug(slug), 0, at("", "SLUG", "must be a lowercase slug"))
+	}
+}
+
+func TestSemVer(t *testing.T) {
+	for _, v := range []string{
+		"0.0.0", "1.2.3", "10.20.30",
+		"1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-0.3.7", "1.0.0-x.7.z.92", "1.0.0-x-y-z.--",
+		"1.0.0-0a", "1.0.0-0-1", "1.0.0--",
+		"1.0.0+20130313144700", "1.0.0+001", "1.0.0+build-1.sha.5114f85",
+		"1.0.0-beta+exp.sha.5114f85", "1.0.0-alpha-1+build-2",
+		"99999999999999999999999.0.0",
+	} {
+		if err := SemVer(v); err != nil {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	for _, v := range []string{
+		"", "1", "1.2", "1.2.3.4", "v1.2.3",
+		"01.2.3", "1.02.3", "1.2.03", "1.2.", ".1.2", "1..2", "a.b.c", "+1.2.3", "-1.2.3",
+		"1.0.0-", "1.0.0+", "1.0.0-+", "1.0.0-alpha.", "1.0.0-.alpha", "1.0.0-alpha..1",
+		"1.0.0-01", "1.0.0-alpha.01", "1.0.0-alpha_1",
+		"1.0.0+build.", "1.0.0+.build", "1.0.0+build..1", "1.0.0+build_1", "1.0.0+a+b",
+		" 1.0.0", "1.0.0 ",
+	} {
+		expectError(t, SemVer(v), 0, at("", "SEMVER", "must be a semantic version"))
+	}
+}
+
+func TestLuhn(t *testing.T) {
+	for _, number := range []string{"00", "18", "79927398713", "4242424242424242"} {
+		if err := Luhn(number); err != nil {
+			t.Errorf("%q: %v", number, err)
+		}
+	}
+	for _, number := range []string{"", "0", "7", "19", "79927398714", "4242424242424243", "4242 4242 4242 4242", "4242-4242-4242-4242", "7992739871a"} {
+		expectError(t, Luhn(number), 0, at("", "LUHN", "must pass the Luhn check"))
+	}
+}
+
+func TestJSON(t *testing.T) {
+	for _, doc := range []string{
+		`{}`, `[]`, `null`, `true`, `false`, `0`, `-12.5e3`, `"hello"`,
+		`{"name":"Ada","roles":["admin","viewer"],"active":true}`,
+		`  {"nested": [1, 2, {"ok": true}]}  `,
+	} {
+		if err := JSON(doc); err != nil {
+			t.Errorf("%q: %v", doc, err)
+		}
+	}
+	for _, doc := range []string{
+		"", "   ", "{", "{a:1}", `{"a":1,}`, `[1,]`, `{}{}`, `undefined`,
+		`{"a":1,"a":2}`, `"\uD800"`, "\"\xff\"",
+	} {
+		expectError(t, JSON(doc), 0, at("", "JSON", "must be valid JSON"))
+	}
+}
+
 func TestSliceRules(t *testing.T) {
 	type Roles []string
 	if NotEmpty(Roles{"admin"}) != nil || Unique(Roles{}) != nil || Unique(Roles{"admin", "viewer"}) != nil ||
@@ -232,6 +389,16 @@ func TestParams(t *testing.T) {
 		{even(3), map[string]any{"of": 2}},
 		{FailParams("MULTIPLE", "must be a multiple of 3", map[string]any{"of": 3}), map[string]any{"of": 3}},
 		{Required(""), nil},
+		{NotBlank(" "), nil},
+		{E164("bad"), nil},
+		{IP("bad"), nil},
+		{CIDR("bad"), nil},
+		{Currency("bad"), nil},
+		{Country("bad"), nil},
+		{Slug("BAD"), nil},
+		{SemVer("bad"), nil},
+		{Luhn("bad"), nil},
+		{JSON("bad"), nil},
 		{Fail("INVALID", "failed"), nil},
 	} {
 		e, ok := errors.AsType[*Error](tc.err)
@@ -287,7 +454,19 @@ func TestParams(t *testing.T) {
 func TestPassingAllocations(t *testing.T) {
 	minimum, between, runes := Min(1), Between(1, 9), MaxRunes(9)
 	if n := testing.AllocsPerRun(100, func() {
-		if All(Field("a", 2, minimum), Field("b", 3, between), Field("c", "x", runes)) != nil {
+		if All(
+			Field("a", 2, minimum),
+			Field("b", 3, between),
+			Field("c", "x", runes, NotBlank),
+			Field("phone", "+14155552671", E164),
+			Field("ip", "2001:db8::1", IP),
+			Field("cidr", "10.0.0.0/8", CIDR),
+			Field("currency", "USD", Currency),
+			Field("country", "US", Country),
+			Field("slug", "hello-world", Slug),
+			Field("version", "1.2.3-beta.1+build.4", SemVer),
+			Field("card", "79927398713", Luhn),
+		) != nil {
 			t.Fatal("invalid")
 		}
 	}); n != 0 {
