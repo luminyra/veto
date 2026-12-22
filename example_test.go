@@ -345,6 +345,39 @@ func ExampleNewRuleParams() {
 	// 2 map[of:2]
 }
 
+// listen is a configuration whose Validate method reports every problem.
+type listen struct {
+	Apps   []string
+	Issuer string
+	TTL    time.Duration
+}
+
+func (l listen) Validate() error {
+	var problems veto.Collector
+	if len(l.Apps) == 0 {
+		problems.Addf("apps", "must list at least one app")
+	}
+	for i, app := range l.Apps {
+		if app == "" {
+			problems.Add(fmt.Sprintf("apps[%d]", i), "REQUIRED", "must not be empty")
+		}
+	}
+	problems.Check("issuer", veto.HTTPS(veto.Loopback)(l.Issuer))
+	problems.Check("ttl", veto.Min(time.Minute)(l.TTL))
+	return problems.Err()
+}
+
+func ExampleCollector() {
+	err := listen{Apps: []string{"web", ""}, Issuer: "http://auth.example.com", TTL: time.Second}.Validate()
+	for _, v := range err.(*veto.Error).Violations {
+		fmt.Println(v.Field, v.Reason, v.Message)
+	}
+	// Output:
+	// apps[1] REQUIRED must not be empty
+	// issuer HTTPS must be an absolute https URL, or http on a permitted local host
+	// ttl TOO_SMALL must be at least 1m
+}
+
 func ExampleHTTPS() {
 	rule := veto.HTTPS(veto.Loopback)
 	fmt.Println(rule("https://auth.example.com"))

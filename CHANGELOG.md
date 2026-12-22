@@ -4,6 +4,7 @@
 
 ### Added
 
+- `Collector` collects the violations of a `Validate` method that checks many settings with ordinary statements: `Add` with a reason, `Addf` with a formatted message and the reason `INVALID`, and `Check` for the error of a nested check. It keeps the first 100 violations and counts the rest in `Omitted`, as `All` does.
 - `HTTPS` accepts https URLs, and http ones on the hosts that its arguments permit (`HTTPS`). `Loopback` permits `localhost` and loopback addresses, and `Localhost` names under `localhost`.
 - `NotBlank` rejects empty or whitespace-only strings (`NOT_BLANK`).
 - `E164` validates ITU-T E.164 international phone numbers (`E164`).

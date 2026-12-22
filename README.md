@@ -118,6 +118,32 @@ func (c Config) Validate() error {
 cfg, err := conf.Load[Config](conf.Env("IAM_"))
 ```
 
+When a `Validate` method needs loops and branches of its own, collect the
+violations in a `Collector`. Its zero value is ready to use, and like `All`
+it keeps the first 100 violations and counts the rest in `Omitted`.
+
+```go
+func (c Config) Validate() error {
+	var problems veto.Collector
+	for i, app := range c.Apps {
+		if app.ID == "" {
+			problems.Add(fmt.Sprintf("apps[%d].id", i), "REQUIRED", "is required")
+		}
+	}
+	if c.Workers > c.Connections {
+		problems.Addf("workers", "must be at most connections, %d", c.Connections) // reason INVALID
+	}
+	problems.Check("issuer", veto.HTTPS(veto.Loopback)(c.Issuer))
+	problems.Check("auth.jwks", c.JWKS.Validate()) // auth.jwks.ttl, auth.jwks.min_refresh
+	return problems.Err()                          // nil, or *veto.Error
+}
+```
+
+`Check` takes any error. It places veto violations under the field with
+their own reasons, splits `errors.Join`, and names the setting of an error
+with a `Field() string` method, as seal, disc and conf return. Any other
+error becomes one violation with the reason `INVALID` and its message.
+
 `HTTPS()` accepts only https URLs. Its arguments say on which hosts plain
 http is accepted too: `Loopback` for `localhost` and loopback addresses,
 `Localhost` for names such as `ward.localhost`, or any `func(string) bool`.
