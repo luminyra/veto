@@ -344,3 +344,26 @@ func ExampleNewRuleParams() {
 	// count MULTIPLE must be a multiple of 2
 	// 2 map[of:2]
 }
+
+func ExampleHTTPS() {
+	rule := veto.HTTPS(veto.Loopback)
+	fmt.Println(rule("https://auth.example.com"))
+	fmt.Println(rule("http://127.0.0.1:8080"))
+	fmt.Println(rule("http://auth.example.com"))
+	fmt.Println(veto.HTTPS(veto.Loopback, veto.Localhost)("http://ward.localhost"))
+	// Output:
+	// <nil>
+	// <nil>
+	// must be an absolute https URL, or http on a permitted local host
+	// <nil>
+}
+
+func ExampleLoopback() {
+	fmt.Println(veto.Loopback("localhost"), veto.Loopback("::1"), veto.Loopback("app.localhost"))
+	// Output: true true false
+}
+
+func ExampleLocalhost() {
+	fmt.Println(veto.Localhost("app.localhost"), veto.Localhost("localhost.example.com"))
+	// Output: true false
+}

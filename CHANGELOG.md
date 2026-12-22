@@ -4,6 +4,7 @@
 
 ### Added
 
+- `HTTPS` accepts https URLs, and http ones on the hosts that its arguments permit (`HTTPS`). `Loopback` permits `localhost` and loopback addresses, and `Localhost` names under `localhost`.
 - `NotBlank` rejects empty or whitespace-only strings (`NOT_BLANK`).
 - `E164` validates ITU-T E.164 international phone numbers (`E164`).
 - `IP` and `CIDR` validate IPv4 and IPv6 addresses without a zone (`IP`) and CIDR prefixes (`CIDR`) using `net/netip`.

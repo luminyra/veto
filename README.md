@@ -118,6 +118,12 @@ func (c Config) Validate() error {
 cfg, err := conf.Load[Config](conf.Env("IAM_"))
 ```
 
+`HTTPS()` accepts only https URLs. Its arguments say on which hosts plain
+http is accepted too: `Loopback` for `localhost` and loopback addresses,
+`Localhost` for names such as `ward.localhost`, or any `func(string) bool`.
+Use `URL` where http is fine everywhere, such as behind an `allow_http`
+setting.
+
 ## Rules
 
 | Rule | Rejects | Reason |
@@ -134,6 +140,7 @@ cfg, err := conf.Load[Config](conf.Env("IAM_"))
 | `Match` | A string that fails a regular expression | `INVALID_FORMAT` |
 | `Email` | An address outside the supported HTML syntax, or without a dotted domain | `EMAIL` |
 | `URL` | Anything outside absolute HTTP(S) URLs without credentials | `URL` |
+| `HTTPS` | Anything outside absolute HTTPS URLs without credentials, and HTTP URLs on hosts it is not told to permit | `HTTPS` |
 | `UUID` | A value outside the 36-character hexadecimal form with hyphens | `UUID` |
 | `Printable` | Invalid UTF-8 or a Unicode control character | `PRINTABLE` |
 | `E164` | Anything outside ITU-T E.164 phone numbers (`+` and 2–15 digits) | `E164` |

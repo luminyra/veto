@@ -102,10 +102,12 @@ func alnum(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
 
+const maxURLBytes = 2048
+
 // URL accepts absolute HTTP and HTTPS URLs with a host and no user info.
 // It limits the input to 2048 bytes.
 func URL(s string) error {
-	if len(s) <= 2048 {
+	if len(s) <= maxURLBytes {
 		if u, err := url.Parse(s); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && u.User == nil {
 			return nil
 		}
