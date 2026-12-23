@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+Released as `v0.4.0`.
+
 ### Added
 
 - `Collector` collects the violations of a `Validate` method that checks many settings with ordinary statements: `Add` with a reason, `Addf` with a formatted message and the reason `INVALID`, and `Check` for the error of a nested check. It keeps the first 100 violations and counts the rest in `Omitted`, as `All` does.
