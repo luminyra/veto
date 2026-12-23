@@ -53,6 +53,8 @@ func Loopback(host string) bool {
 // Localhost reports whether host is "localhost" or a name under it, such as
 // "ward.localhost", which RFC 6761 reserves for loopback. Not every resolver
 // follows the RFC, so pass it to [HTTPS] only where such names are expected.
+// An IP address is no name: the zone of one, as in "2001:db8::1%x.localhost",
+// does not make it local.
 func Localhost(host string) bool {
-	return host == "localhost" || strings.HasSuffix(host, ".localhost")
+	return host == "localhost" || strings.HasSuffix(host, ".localhost") && !strings.ContainsAny(host, ":%")
 }

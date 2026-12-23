@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `Localhost` refuses an IPv6 address whose zone ends in `.localhost`, such as `2001:db8::1%x.localhost`. `HTTPS(Localhost)` took plain http to such an address, which can be anywhere: Go ignores a zone it does not know.
+
 ## [0.4.0] - 2026-12-23
 
 Released as `v0.4.0`.
